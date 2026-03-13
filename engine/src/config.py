@@ -1,7 +1,7 @@
 import os
 from pathlib import Path
 from typing import List, Optional
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -89,6 +89,14 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore",
     )
+
+    @field_validator('OPENAI_BASE_URL')
+    @classmethod
+    def validate_openai_url(cls, v: str) -> str:
+        """Validate OpenAI base URL uses HTTPS if provided."""
+        if v and not v.startswith('https://'):
+            raise ValueError('OPENAI_BASE_URL must use HTTPS protocol for security')
+        return v
 
     @property
     def project_root_path(self) -> Path:

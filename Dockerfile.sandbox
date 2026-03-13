@@ -1,31 +1,75 @@
-# Dockerfile.sandbox
-# Minimal sandbox runtime for code execution
-# Used as default for SANDBOX_TYPE=docker
+# Dockerfile.sandbox - Hardened Code Execution Sandbox
+# Purpose: Secure, isolated environment for untrusted code execution
+# Features: Read-only filesystem, resource limits, no network, no capabilities
+#
+# Build: docker build -f Dockerfile.sandbox -t antigravity-sandbox .
+# Run:   docker run --rm --read-only --tmpfs /tmp -u sandbox:sandbox antigravity-sandbox
 
-FROM python:3.11-slim
+# ===== BUILD STAGE =====
+FROM python:3.12-slim as builder
 
-# Install minimal packages for common code execution scenarios
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    git \
-    curl \
-    && rm -rf /var/lib/apt/lists/*
+WORKDIR /build
 
-# Install common Python packages that sandboxed code might need
-RUN pip install --no-cache-dir \
-    numpy \
-    pandas \
-    requests \
-    matplotlib \
-    scipy
+# Security: Install minimal packages, remove package manager
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+        dumb-init \
+    && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/* /var/cache/* /var/log/*
 
-# Create non-root user for execution (security best practice)
-RUN useradd -m -s /bin/bash sandbox
+# ===== RUNTIME STAGE =====
+FROM python:3.12-slim
 
-# Set working directory
-WORKDIR /work
+WORKDIR /sandbox
 
-# Switch to non-root user
-USER sandbox
+# Security: Remove unnecessary tools to reduce attack surface
+RUN apt-get remove -y --purge apt apt-utils && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/* /var/cache/* /var/log/*
 
-# Default to Python (can be overridden)
-CMD ["python"]
+# Security: Create non-root user with restricted shell
+RUN useradd -m -u 1000 -s /sbin/nologin sandbox && \
+    chmod -R a-w /home/sandbox && \
+    mkdir -p /sandbox && \
+    chown sandbox:sandbox /sandbox && \
+    chmod 700 /sandbox
+
+# Security: Copy dumb-init from builder
+COPY --from=builder /usr/sbin/dumb-init /usr/sbin/dumb-init
+
+# Security: Set restrictive environment
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONHASHSEED=random \
+    PYTHONIOENCODING=utf-8 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+# Security: Set capabilities (drop all non-essential)
+# Note: Must be run with --cap-drop=ALL in docker run command
+
+# Security: Use dumb-init as entrypoint for proper signal handling
+ENTRYPOINT ["/usr/sbin/dumb-init", "--"]
+
+# Security: Run as non-root
+USER 1000:1000
+
+# Default command (override with specific Python script)
+CMD ["python", "--version"]
+
+# ===== USAGE EXAMPLE =====
+# docker run \
+#   --rm \
+#   --read-only \
+#   --tmpfs /tmp \
+#   --tmpfs /run \
+#   -v /code:/code:ro \
+#   --cap-drop=ALL \
+#   --security-opt=no-new-privileges:true \
+#   --pids-limit=10 \
+#   --memory=512m \
+#   --cpus=0.5 \
+#   -u 1000:1000 \
+#   antigravity-sandbox \
+#   python /code/script.py

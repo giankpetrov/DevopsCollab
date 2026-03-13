@@ -1,7 +1,50 @@
 from typing import Optional
 import os
+import re
 
 from src.sandbox.factory import get_sandbox
+
+
+# Security: Patterns that indicate dangerous operations
+DANGEROUS_PATTERNS = [
+    r'import\s+os\b',
+    r'import\s+subprocess\b',
+    r'import\s+sys\b',
+    r'subprocess\.',
+    r'__import__\(',
+    r'eval\(',
+    r'exec\(',
+    r'open\([^)]*[\'"]w',
+    r'open\([^)]*mode\s*=\s*[\'"]w',
+]
+
+ALLOWED_MODULES = {
+    'math', 'json', 'datetime', 'random', 'statistics',
+    're', 'collections', 'itertools', 'functools'
+}
+
+
+def _validate_code(code: str) -> Optional[str]:
+    """
+    Validate code for dangerous patterns before execution.
+
+    Args:
+        code: Python source code to validate
+
+    Returns:
+        Error message if validation fails, None if valid
+    """
+    # Check for dangerous patterns
+    for pattern in DANGEROUS_PATTERNS:
+        if re.search(pattern, code, re.MULTILINE):
+            return "Error: Code contains restricted operations (os, subprocess, exec, eval, file writing)"
+
+    # Check line count
+    lines = code.split('\n')
+    if len(lines) > 100:
+        return "Error: Code exceeds 100 lines limit"
+
+    return None
 
 
 def run_python_code(code: str, timeout: Optional[int] = None) -> str:
@@ -15,6 +58,11 @@ def run_python_code(code: str, timeout: Optional[int] = None) -> str:
     Returns:
         Stdout on success, or a compact formatted error message.
     """
+    # Security: Validate code before execution
+    validation_error = _validate_code(code)
+    if validation_error:
+        return validation_error
+
     sandbox = get_sandbox()
 
     try:

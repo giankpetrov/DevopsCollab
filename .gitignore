@@ -41,3 +41,21 @@ venv.bak/
 logs/
 data/
 .opencode/
+
+# Security: Secrets and credentials
+.env
+.env.local
+.env.*.local
+mcp_servers.json
+mcp_servers.*.json
+.mcp_auth
+*.key
+*.pem
+.aws/credentials
+agent_memory.json
+memory/
+artifacts/logs/
+
+# IDE and OS
+.DS_Store
+Thumbs.db

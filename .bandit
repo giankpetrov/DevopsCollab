@@ -1,0 +1,39 @@
+# Bandit security configuration
+# This file configures which security issues Bandit will check for
+
+[bandit]
+# Exclude test files and sandboxes from checks
+exclude_dirs = ['tests', 'venv', 'env', '.venv', '.env']
+
+# Test IDs to skip (if any)
+skips = []
+
+# Plugins to load
+tests = []
+
+# Severity level for output
+severity = 'medium'
+
+# Confidence level for output
+confidence = 'medium'
+
+# Report format
+format = 'json'
+
+# Assertion severity level
+assert_used = 'LOW'
+
+# Hardcoded password regex patterns to detect
+hardcoded_password_strings = [
+    'password',
+    'passwd',
+    'pwd',
+    'secret',
+    'token',
+    'api_key',
+    'apikey',
+    'access_token',
+    'auth_token',
+    'aws_secret',
+    'private_key',
+]

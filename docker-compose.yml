@@ -4,10 +4,16 @@ services:
   agent:
     build: .
     container_name: antigravity-agent
+    env_file: .env
     environment:
-      - GOOGLE_API_KEY=${GOOGLE_API_KEY}
       - AGENT_NAME=ProductionAgent
-      - DEBUG_MODE=true
+      - DEBUG_MODE=false
     volumes:
-      - ./agent_memory.json:/app/agent_memory.json
-    restart: unless-stopped
+      - ./artifacts:/app/artifacts
+    restart: "no"
+    # Security: Set resource limits
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M

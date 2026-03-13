@@ -65,6 +65,39 @@ def _copy_tree(src: Path, dst: Path) -> list[str]:
     return created
 
 
+def _validate_workspace_path(path_str: str) -> Path:
+    """
+    Validate workspace path is safe and valid.
+
+    Security check: Ensures path is within user's home directory or current directory.
+
+    Args:
+        path_str: Path string to validate
+
+    Returns:
+        Resolved Path object if valid
+
+    Raises:
+        ValueError: If path is invalid or outside safe boundaries
+    """
+    path = Path(path_str).resolve()
+
+    # Allow paths under home directory or absolute paths in safe locations
+    try:
+        path.relative_to(Path.home())
+    except ValueError:
+        # Check if it's under current working directory (also acceptable)
+        try:
+            path.relative_to(Path.cwd())
+        except ValueError:
+            raise ValueError(
+                f"Workspace must be under home directory ({Path.home()}) "
+                f"or current working directory ({Path.cwd()})"
+            )
+
+    return path
+
+
 # ── Commands ────────────────────────────────────────────────────────
 
 
@@ -77,7 +110,12 @@ def init_cmd(
 ) -> None:
     """Inject the Artifact-First cognitive architecture into TARGET_DIR."""
 
-    target = Path(target_dir).resolve()
+    # Security: Validate path before use
+    try:
+        target = _validate_workspace_path(target_dir)
+    except ValueError as e:
+        console.print(f"[bold red]✗ Invalid path:[/bold red] {e}")
+        raise typer.Exit(code=1)
 
     # ── Pre-flight checks ───────────────────────────────────────────
     if not target.exists():
@@ -175,7 +213,12 @@ def start_engine_cmd(
     import subprocess
     import sys
 
-    workspace_path = Path(workspace).resolve()
+    # Security: Validate workspace path
+    try:
+        workspace_path = _validate_workspace_path(workspace)
+    except ValueError as e:
+        console.print(f"[bold red]✗ Invalid workspace path:[/bold red] {e}")
+        raise typer.Exit(code=1)
 
     if not workspace_path.exists():
         console.print(

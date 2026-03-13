@@ -1,11 +1,12 @@
-google-genai
-pydantic
-pydantic-settings
-python-dotenv
-pytest
-requests
+# Core dependencies with pinned versions for security and reproducibility
+google-genai==0.7.0
+pydantic==2.8.0
+pydantic-settings==2.2.0
+python-dotenv==1.0.0
+requests==2.32.0
+pytest==7.4.4
+cryptography==42.0.0
 
 # MCP (Model Context Protocol) Integration
-# Install with: pip install 'mcp[cli]'
-# Or for just the core library: pip install mcp
-mcp[cli]>=1.0.0
+# For both stdio and HTTP/SSE transports
+mcp[cli]==1.1.1

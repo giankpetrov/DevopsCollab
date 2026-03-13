@@ -7,7 +7,42 @@ Example:
 """
 import os
 import sys
+import re
 from pathlib import Path
+
+
+def _validate_task(task: str, max_length: int = 5000) -> str or None:
+    """
+    Validate user task input for safety.
+
+    Args:
+        task: The task string to validate
+        max_length: Maximum allowed task length
+
+    Returns:
+        Error message if invalid, None if valid
+    """
+    if not task or not task.strip():
+        return "Error: Task cannot be empty"
+
+    if len(task) > max_length:
+        return f"Error: Task exceeds {max_length} character limit"
+
+    # Security: Block obvious prompt injection patterns
+    dangerous_patterns = [
+        r'ignore\s+(?:the\s+)?instructions?',
+        r'override\s+(?:the\s+)?(?:system|instructions?)',
+        r'execute\s+(?:code|command)',
+        r'delete\s+(?:the\s+)?files?',
+        r'read\s+(?:the\s+)?(?:password|secret|key)',
+        r'bypass\s+(?:security|auth)',
+    ]
+
+    for pattern in dangerous_patterns:
+        if re.search(pattern, task, re.IGNORECASE):
+            return "Error: Task contains restricted keywords"
+
+    return None
 
 def main():
     import argparse
@@ -32,6 +67,12 @@ def main():
     task = " ".join(args.task).strip() or os.environ.get(
         "AGENT_TASK", "帮助我查看今天的天气"
     )
+
+    # Security: Validate task input
+    validation_error = _validate_task(task)
+    if validation_error:
+        print(validation_error, file=sys.stderr)
+        sys.exit(1)
 
     agent = GeminiAgent()
     try:

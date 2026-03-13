@@ -1,0 +1,100 @@
+# Pre-commit hooks configuration for Antigravity
+# Install: pip install pre-commit
+# Setup: pre-commit install
+# Run: pre-commit run --all-files
+
+repos:
+  # Security: Detect secrets and credentials
+  - repo: https://github.com/Yelp/detect-secrets
+    rev: v1.4.0
+    hooks:
+      - id: detect-secrets
+        args: ['scan', '--baseline', '.secrets.baseline']
+        exclude: 'package.lock|\.lock$'
+
+  # Security: Python security linter
+  - repo: https://github.com/PyCQA/bandit
+    rev: 1.7.5
+    hooks:
+      - id: bandit
+        args: ['-c', '.bandit', '-r', 'engine/', 'cli/']
+        exclude: 'tests/'
+
+  # Code quality: Python formatter
+  - repo: https://github.com/psf/black
+    rev: 23.12.1
+    hooks:
+      - id: black
+        language_version: python3
+
+  # Code quality: Linting
+  - repo: https://github.com/PyCQA/flake8
+    rev: 6.1.0
+    hooks:
+      - id: flake8
+        args: ['--max-line-length=100', '--ignore=E203,E266,W503']
+        exclude: 'tests/'
+
+  # Security: Check for large files
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.5.0
+    hooks:
+      - id: check-added-large-files
+        args: ['--maxkb=1000']
+
+      # Security: Prevent secrets
+      - id: detect-private-key
+        args: ['--allow-missing-credentials']
+
+      # Code quality: Check JSON
+      - id: check-json
+        exclude: '\.vscode/|\.idea/'
+
+      # Code quality: Check YAML
+      - id: check-yaml
+        args: ['--unsafe']
+
+      # Code quality: End of file fixer
+      - id: end-of-file-fixer
+
+      # Code quality: Trailing whitespace
+      - id: trailing-whitespace
+
+      # Security: Check for merge conflicts
+      - id: check-merge-conflict
+
+  # Security: Check for secrets in Python code
+  - repo: local
+    hooks:
+      - id: forbid-new-submodules
+        name: Forbid new submodules
+        entry: |
+          bash -c 'if git diff --cached --name-only -z | xargs -0 ls -ld | grep -q "^d"; then
+            echo "Error: Adding submodules not allowed"
+            exit 1
+          fi'
+        language: system
+        pass_filenames: false
+        always_run: true
+
+      # Security: Don't commit .env files
+      - id: check-env-files
+        name: Check .env files not committed
+        entry: |
+          bash -c 'if git diff --cached --name-only | grep -E "\.env|secrets|\.pem|\.key"; then
+            echo "ERROR: Cannot commit .env, secrets, or key files!"
+            exit 1
+          fi'
+        language: system
+        stages: [commit]
+
+      # Security: Check for API keys in code
+      - id: check-for-api-keys
+        name: Check for API keys
+        entry: |
+          bash -c 'if git diff --cached | grep -i "api.key\|api_key\|secret_key\|password\s*="; then
+            echo "WARNING: Possible credentials detected in code"
+            exit 1
+          fi'
+        language: system
+        stages: [commit]
